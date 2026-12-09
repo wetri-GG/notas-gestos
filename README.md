@@ -27,14 +27,14 @@ m/s² se espera mayor sensibilidad y más riesgo de activaciones involuntarias; 
 25 m/s² haría falta un movimiento más fuerte y podrían no detectarse algunas
 sacudidas.
 
-**La comparación caminando con el móvil no se ha medido todavía en un dispositivo
-Android**: en este entorno Flutter solo detecta Windows y Edge. Estos son los
-resultados que faltan completar después de probarlo con el móvil:
+**La comparación caminando con el móvil sigue pendiente**. La prueba física
+realizada valida una sacudida deliberada con el umbral predeterminado, pero no
+permite concluir cómo se comporta el detector al caminar:
 
 | Umbral | Resultado observado al caminar |
 | --- | --- |
 | 10 m/s² | Pendiente de probar |
-| 15 m/s² | Pendiente de probar |
+| 15 m/s² | Pendiente caminando; la sacudida deliberada sí restauró una nota |
 | 25 m/s² | Pendiente de probar |
 
 ### `userAccelerometerEventStream`
@@ -54,8 +54,10 @@ La app contempla estas dos condiciones:
 2. El gesto se puede desactivar en cualquier momento con el interruptor
    **Agitar para deshacer**.
 
-## Entrega pendiente
+## Prueba en dispositivo Android
 
-La actividad también pide una captura de la app funcionando en un móvil o
-emulador. No se incluye todavia porque no hay ningun dispositivo Android
-conectado a este entorno.
+Probado en un Samsung SM S938B con Android 17 (API 37). Con el gesto activado y
+el umbral predeterminado de 15 m/s², se borró «Prueba gesto» y una sacudida del
+dispositivo la restauró en la lista.
+
+![Prueba de deshacer una nota al agitar el móvil](captura-android-notas-gesto.png)
