@@ -1,4 +1,4 @@
-package com.example.notas_gestos
+package com.example.lista_voz
 
 import io.flutter.embedding.android.FlutterActivity
 
