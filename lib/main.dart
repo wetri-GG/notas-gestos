@@ -61,9 +61,12 @@ class _ListaVozPageState extends State<ListaVozPage> {
         onStatus: _alCambiarEstadoReconocimiento,
         onError: (error) {
           if (!mounted) return;
+          final mensaje = error.errorMsg.toLowerCase().contains('permission')
+              ? 'No hay permiso para usar el micrófono.'
+              : 'El servicio de reconocimiento de voz ha fallado.';
           setState(() {
             _escuchando = false;
-            _errorReconocimiento = error.errorMsg;
+            _errorReconocimiento = mensaje;
             if (error.permanent) _reconocimientoDisponible = false;
           });
         },
@@ -84,6 +87,14 @@ class _ListaVozPageState extends State<ListaVozPage> {
         _reconocimientoDisponible = false;
         _errorReconocimiento = 'No se pudo iniciar el reconocimiento de voz.';
       });
+    } on MissingPluginException catch (error) {
+      debugPrint('No hay plugin de reconocimiento de voz: $error');
+      if (!mounted) return;
+      setState(() {
+        _reconocimientoDisponible = false;
+        _errorReconocimiento =
+            'Este dispositivo no tiene servicio de reconocimiento de voz.';
+      });
     }
   }
 
@@ -99,6 +110,12 @@ class _ListaVozPageState extends State<ListaVozPage> {
       if (!mounted) return;
       setState(() {
         _errorSintesis = 'No se pudo configurar la voz de respuesta.';
+      });
+    } on MissingPluginException catch (error) {
+      debugPrint('No hay plugin de síntesis de voz: $error');
+      if (!mounted) return;
+      setState(() {
+        _errorSintesis = 'Este dispositivo no tiene síntesis de voz.';
       });
     }
   }
@@ -136,17 +153,37 @@ class _ListaVozPageState extends State<ListaVozPage> {
         _errorReconocimiento =
             'No hay permiso o servicio de reconocimiento de voz disponible.';
       });
+    } on ListenFailedException catch (error) {
+      debugPrint('No se pudo iniciar la escucha: ${error.message}');
+      if (!mounted) return;
+      setState(() {
+        _escuchando = false;
+        _reconocimientoDisponible = false;
+        _errorReconocimiento = 'No se pudo iniciar el reconocimiento de voz.';
+      });
     } on PlatformException catch (error) {
       debugPrint('No se pudo escuchar: $error');
       if (!mounted) return;
       setState(() {
         _escuchando = false;
+        _reconocimientoDisponible = false;
         _errorReconocimiento = 'No se pudo acceder al reconocimiento de voz.';
+      });
+    } on MissingPluginException catch (error) {
+      debugPrint('No hay plugin de reconocimiento de voz: $error');
+      if (!mounted) return;
+      setState(() {
+        _escuchando = false;
+        _reconocimientoDisponible = false;
+        _errorReconocimiento =
+            'Este dispositivo no tiene servicio de reconocimiento de voz.';
       });
     }
   }
 
   void _alRecibirResultado(SpeechRecognitionResult resultado) {
+    if (!mounted) return;
+
     final comando = resultado.finalResult
         ? interpretarComando(resultado.recognizedWords)
         : _ultimaOrden;
@@ -156,7 +193,22 @@ class _ListaVozPageState extends State<ListaVozPage> {
       if (resultado.finalResult) _ultimaOrden = comando;
     });
 
-    if (resultado.finalResult) unawaited(_ejecutarComando(comando));
+    if (!resultado.finalResult) return;
+    if (comando == Comando.desconocido) {
+      _mostrarOrdenNoEntendida(resultado.recognizedWords);
+      return;
+    }
+    unawaited(_ejecutarComando(comando));
+  }
+
+  void _mostrarOrdenNoEntendida(String texto) {
+    final orden = texto.trim();
+    final mensaje = orden.isEmpty
+        ? 'No he entendido nada. Di «ayuda» para oír las órdenes.'
+        : 'No he entendido «$orden». Di «ayuda» para oír las órdenes.';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   Future<void> _ejecutarComando(Comando comando) async {
@@ -229,6 +281,13 @@ class _ListaVozPageState extends State<ListaVozPage> {
       setState(() {
         _errorSintesis = 'No se pudo reproducir la respuesta hablada.';
       });
+    } on MissingPluginException catch (error) {
+      debugPrint('No hay plugin de síntesis de voz: $error');
+      if (!mounted) return;
+      setState(() {
+        _sintesisDisponible = false;
+        _errorSintesis = 'Este dispositivo no tiene síntesis de voz.';
+      });
     }
   }
 
@@ -283,8 +342,42 @@ class _ListaVozPageState extends State<ListaVozPage> {
                 children: [
                   Text('Transcripción: $_transcripcion'),
                   Text('Última orden: ${_nombreOrden(_ultimaOrden)}'),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      Tooltip(
+                        message: 'Añadir elemento',
+                        child: FilledButton.icon(
+                          onPressed: () => unawaited(_anadirElemento()),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Añadir'),
+                        ),
+                      ),
+                      Tooltip(
+                        message: 'Borrar elemento',
+                        child: FilledButton.icon(
+                          onPressed: () => unawaited(_borrarElemento()),
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Borrar'),
+                        ),
+                      ),
+                      Tooltip(
+                        message: 'Leer cantidad de elementos',
+                        child: FilledButton.icon(
+                          onPressed: () => unawaited(_leerLista()),
+                          icon: const Icon(Icons.volume_up),
+                          label: const Text('Leer'),
+                        ),
+                      ),
+                    ],
+                  ),
                   IconButton(
-                    tooltip: 'Escuchar orden',
+                    tooltip: _escuchando
+                        ? 'Reconociendo la orden'
+                        : 'Escuchar orden',
                     onPressed: _reconocimientoDisponible
                         ? _empezarEscucha
                         : null,
