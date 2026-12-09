@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:notas_gestos/detector_agitado.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 void main() {
   runApp(const MyApp());
@@ -30,8 +34,68 @@ class NotasPage extends StatefulWidget {
 class _NotasPageState extends State<NotasPage> {
   final List<_Nota> _notas = [];
   final TextEditingController _controlador = TextEditingController();
+  final DetectorAgitado _detectorAgitado = DetectorAgitado();
   _NotaEliminada? _ultimaNotaEliminada;
+  StreamSubscription<UserAccelerometerEvent>? _suscripcionAcelerometro;
+  bool _agitarParaDeshacer = true;
+  bool _sensorNoDisponible = false;
   int _siguienteId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _iniciarEscuchaAcelerometro();
+  }
+
+  void _iniciarEscuchaAcelerometro() {
+    _suscripcionAcelerometro =
+        userAccelerometerEventStream(
+          samplingPeriod: SensorInterval.gameInterval,
+        ).listen(
+          (evento) {
+            if (!_agitarParaDeshacer || _ultimaNotaEliminada == null) return;
+
+            final sacudida = _detectorAgitado.procesar(
+              evento.x,
+              evento.y,
+              evento.z,
+              DateTime.now(),
+            );
+            if (sacudida) _recuperarAlAgitar();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            debugPrint('Error del acelerómetro: $error\n$stackTrace');
+            _suscripcionAcelerometro = null;
+            if (!mounted) return;
+
+            setState(() {
+              _agitarParaDeshacer = false;
+              _sensorNoDisponible = true;
+            });
+          },
+          cancelOnError: true,
+        );
+  }
+
+  Future<void> _cancelarEscuchaAcelerometro() async {
+    final suscripcion = _suscripcionAcelerometro;
+    _suscripcionAcelerometro = null;
+    await suscripcion?.cancel();
+  }
+
+  void _cambiarAgitarParaDeshacer(bool activado) {
+    if (_sensorNoDisponible) return;
+
+    setState(() {
+      _agitarParaDeshacer = activado;
+    });
+
+    if (activado) {
+      _iniciarEscuchaAcelerometro();
+    } else {
+      unawaited(_cancelarEscuchaAcelerometro());
+    }
+  }
 
   void _anadirNota() {
     final texto = _controlador.text.trim();
@@ -64,8 +128,13 @@ class _NotasPageState extends State<NotasPage> {
   }
 
   void _deshacerEliminacion() {
+    if (!_restaurarUltimaNota()) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  }
+
+  bool _restaurarUltimaNota() {
     final eliminada = _ultimaNotaEliminada;
-    if (eliminada == null) return;
+    if (eliminada == null) return false;
 
     setState(() {
       final indice = eliminada.indice > _notas.length
@@ -74,11 +143,23 @@ class _NotasPageState extends State<NotasPage> {
       _notas.insert(indice, eliminada.nota);
       _ultimaNotaEliminada = null;
     });
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    return true;
+  }
+
+  void _recuperarAlAgitar() {
+    if (!_restaurarUltimaNota()) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Nota recuperada al agitar')),
+      );
   }
 
   @override
   void dispose() {
+    unawaited(_cancelarEscuchaAcelerometro());
     _controlador.dispose();
     super.dispose();
   }
@@ -86,9 +167,35 @@ class _NotasPageState extends State<NotasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mis notas')),
+      appBar: AppBar(
+        title: const Text('Mis notas'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Tooltip(
+              message: _agitarParaDeshacer
+                  ? 'Agitar para deshacer está activo'
+                  : 'Agitar para deshacer está inactivo',
+              child: Icon(
+                Icons.vibration,
+                color: _agitarParaDeshacer
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
+          SwitchListTile(
+            title: const Text('Agitar para deshacer'),
+            subtitle: _sensorNoDisponible
+                ? const Text('Este dispositivo no tiene acelerómetro')
+                : null,
+            value: _agitarParaDeshacer,
+            onChanged: _sensorNoDisponible ? null : _cambiarAgitarParaDeshacer,
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(

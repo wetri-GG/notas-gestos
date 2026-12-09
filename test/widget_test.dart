@@ -39,7 +39,12 @@ void main() {
     }
 
     List<String?> titulos() => tester
-        .widgetList<ListTile>(find.byType(ListTile))
+        .widgetList<ListTile>(
+          find.descendant(
+            of: find.byType(Card),
+            matching: find.byType(ListTile),
+          ),
+        )
         .map((tile) => (tile.title! as Text).data)
         .toList();
 
