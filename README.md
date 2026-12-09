@@ -34,12 +34,20 @@ tanto, si el audio se procesa localmente o se envía al proveedor del servicio
 depende del móvil, de la aplicación de reconocimiento configurada y de los
 paquetes de idioma instalados.
 
-**La prueba en modo avión queda pendiente**: en este entorno Flutter solo
-detecta Windows y Edge, no un móvil Android. Para comprobarlo, hay que probar
-la app en el móvil con el modo avión activado. Si reconoce órdenes, el servicio
-dispone de reconocimiento sin conexión para ese idioma; si no, probablemente
-necesita red. El resultado depende del servicio y de su configuración, por lo
-que no se afirma aquí un resultado que no se haya medido.
+Pruebas realizadas en un Samsung SM S938B con Android 17 (API 37):
+
+- Con Wi-Fi activo, la locución de prueba «añade» se transcribió y creó
+  «Elemento 1».
+- En modo avión, el servicio de reconocimiento falló al iniciar y el
+  micrófono quedó inhabilitado. Los botones táctiles siguieron disponibles.
+  En este dispositivo no se pudo confirmar reconocimiento sin conexión.
+- En intentos posteriores, el servicio no reconoció las locuciones de prueba
+  y mostró un error; por eso no se dan por validadas en el dispositivo todas
+  las órdenes de voz.
+
+El comportamiento depende del servicio de reconocimiento y de su configuración;
+la app no fuerza el procesamiento local ni controla si el proveedor envía el
+audio a sus servidores.
 
 ### Coste, latencia y plataforma
 
@@ -58,7 +66,8 @@ casos se pueden realizar las mismas operaciones con los botones **Añadir**,
 **Borrar** y **Leer**. Si falta el permiso del micrófono o el servicio de voz,
 la app lo explica y mantiene estos controles táctiles disponibles.
 
-## Entrega pendiente
+## Captura de pantalla
 
-La actividad pide una captura de la app funcionando en un móvil o emulador.
-Queda pendiente porque no hay un dispositivo Android conectado a este entorno.
+Captura en el dispositivo con una orden de voz reconocida:
+
+![Lista por voz funcionando en Android](captura-android-lista-voz.png)
